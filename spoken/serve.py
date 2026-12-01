@@ -139,6 +139,18 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def finish(self):
+        # ThreadingHTTPServer starts a new thread for every connection, so a
+        # per-thread connection left open would leak one SQLite handle per
+        # browser connection for as long as the server runs. Close it here.
+        try:
+            super().finish()
+        finally:
+            conn = getattr(_local, "conn", None)
+            if conn is not None:
+                conn.close()
+                del _local.conn
+
     def _send(self, code, body, ctype, extra=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -195,8 +207,15 @@ class Handler(BaseHTTPRequestHandler):
         rel = posixpath.normpath(rel.replace("\\", "/")).lstrip("/")
         if rel.startswith("..") or ":" in rel:
             return self._send(403, b"forbidden", "text/plain")
-        full = os.path.abspath(os.path.join(root, rel))
-        if not full.startswith(os.path.abspath(root)) or not os.path.isfile(full):
+        base = os.path.abspath(root)
+        full = os.path.abspath(os.path.join(base, rel))
+        # A plain startswith would also accept a sibling folder such as
+        # "clips2" next to "clips"; compare whole path components instead.
+        try:
+            inside = os.path.commonpath([base, full]) == base
+        except ValueError:  # different drives on Windows
+            inside = False
+        if not inside or not os.path.isfile(full):
             return self._send(404, b"not found", "text/plain")
         with open(full, "rb") as fh:
             data = fh.read()
