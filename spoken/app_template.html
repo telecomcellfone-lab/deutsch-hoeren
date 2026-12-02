@@ -327,6 +327,9 @@ function searchLocal(raw){
 
 function highlight(sentence, needle){
   var safe = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // norm() turned ß into ss, so let "ss" match either spelling in the sentence.
+  // Without this, searching "Straße" found the clips but marked nothing.
+  safe = safe.replace(/ss/g, "(?:ss|ß)");
   var re = new RegExp("([" + LETTER + "]*" + safe + "[" + LETTER + "]*)", "gi");
   return esc(sentence).replace(re, "<mark>$1</mark>");
 }
@@ -471,6 +474,8 @@ function loadWordAudio(word){
     if (found.length) return found;
     return fetch(loose).then(function(r){ return r.json(); }).then(pagesOf);
   }).then(function(found){
+    // A slow reply for an earlier word must not replace the current word's buttons.
+    if (word !== term) return;
     if (!found.length){
       box.innerHTML = '<span style="color:var(--dim);font-size:14px">' +
         'Keine Einzelaufnahme gefunden. ' +
@@ -499,6 +504,7 @@ function loadWordAudio(word){
       box.appendChild(b);
     });
   }).catch(function(){
+    if (word !== term) return;
     box.innerHTML = '<span style="color:var(--dim);font-size:14px">' +
       'Commons nicht erreichbar. ' +
       '<a href="https://de.wiktionary.org/wiki/' + encodeURIComponent(word) +
@@ -509,7 +515,10 @@ function loadWordAudio(word){
 q.addEventListener("keydown", function(e){ if (e.key === "Enter") search(q.value); });
 modeSel.onchange = function(){ search(q.value); };
 mixBox.onchange = function(){ search(q.value); };
-rateSel.onchange = function(){ player.playbackRate = parseFloat(rateSel.value); };
+rateSel.onchange = function(){
+  player.playbackRate = parseFloat(rateSel.value);
+  wordPlayer.playbackRate = parseFloat(rateSel.value);
+};
 $("#next").onclick = function(){ step(1); };
 $("#prev").onclick = function(){ step(-1); };
 document.addEventListener("keydown", function(e){

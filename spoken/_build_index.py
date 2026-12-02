@@ -74,7 +74,7 @@ def main():
             clips.append([aid, text, eng, user, lic])
             speakers[user] += 1
 
-    clips.sort(key=lambda c: (-len(speakers[c[3]]) if False else 0, c[1]))
+    clips.sort(key=lambda c: c[1])
     out = os.path.join(DATA, "clips_tatoeba.json")
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(clips, fh, ensure_ascii=False, separators=(",", ":"))
